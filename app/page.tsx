@@ -50,6 +50,36 @@ interface AnalyticsData {
   top_keywords: string[]
 }
 
+interface AgentConfig {
+  agentName: string
+  systemPrompt: string
+  temperature: number
+  toneStyle: string
+  roleInConversation: string
+  responseLength: string
+  emojiUsage: string
+  language: string
+  active: boolean
+}
+
+const DEFAULT_AGENT_CONFIG: AgentConfig = {
+  agentName: 'ChatBot',
+  systemPrompt: '',
+  temperature: 0.7,
+  toneStyle: 'Friendly',
+  roleInConversation: 'Assistant',
+  responseLength: 'Moderate',
+  emojiUsage: 'Moderate',
+  language: 'English',
+  active: true,
+}
+
+const TONE_STYLES = ['Professional', 'Casual', 'Friendly', 'Formal', 'Witty', 'Empathetic', 'Technical', 'Creative']
+const ROLES = ['Assistant', 'Moderator', 'Expert', 'Companion', 'Teacher', 'Coach', 'Facilitator']
+const RESPONSE_LENGTHS = ['Brief', 'Moderate', 'Detailed']
+const EMOJI_LEVELS = ['None', 'Minimal', 'Moderate', 'Generous']
+const LANGUAGES = ['English', 'Spanish', 'French', 'German', 'Auto-detect']
+
 // ==================== CONSTANTS ====================
 
 const CHAT_AGENT_ID = '699af0e478b54dbca31acb41'
@@ -538,6 +568,7 @@ function ChatRoomScreen({
   onSendMessage,
   onBack,
   activeAgentId,
+  agentConfig,
 }: {
   currentUser: UserType
   room: RoomType
@@ -545,6 +576,7 @@ function ChatRoomScreen({
   onSendMessage: (text: string) => void
   onBack: () => void
   activeAgentId: string | null
+  agentConfig?: AgentConfig
 }) {
   const [inputText, setInputText] = useState('')
   const [showEmojiPicker, setShowEmojiPicker] = useState(false)
@@ -606,10 +638,10 @@ function ChatRoomScreen({
               const isAI = msg.isAI === true
               return (
                 <div key={msg.id} className={`flex gap-2.5 ${isOwn ? 'flex-row-reverse' : 'flex-row'}`}>
-                  <AvatarCircle color={isAI ? '#374151' : msg.avatarColor} letter={isAI ? 'C' : (msg.username[0] ?? 'U')} size="sm" />
+                  <AvatarCircle color={isAI ? '#374151' : msg.avatarColor} letter={isAI ? ((agentConfig?.agentName ?? 'C')[0] ?? 'C') : (msg.username[0] ?? 'U')} size="sm" />
                   <div className={`max-w-[70%] ${isOwn ? 'items-end' : 'items-start'}`}>
                     <div className={`flex items-center gap-2 mb-0.5 ${isOwn ? 'flex-row-reverse' : 'flex-row'}`}>
-                      <span className="text-xs font-medium text-[hsl(0,0%,9%)]">{isAI ? 'ChatBot' : msg.username}</span>
+                      <span className="text-xs font-medium text-[hsl(0,0%,9%)]">{isAI ? (agentConfig?.agentName ?? 'ChatBot') : msg.username}</span>
                       <span className="text-[10px] text-[hsl(0,0%,60%)]">{formatTime(msg.timestamp)}</span>
                     </div>
                     <div className={`px-3.5 py-2.5 rounded-[0.875rem] text-sm leading-relaxed ${isAI ? 'bg-[hsl(0,0%,96%)] border border-[hsl(0,0%,90%)] text-[hsl(0,0%,9%)]' : isOwn ? 'bg-[hsl(0,0%,9%)] text-white' : 'bg-white border border-[hsl(0,0%,90%)] text-[hsl(0,0%,9%)]'}`}>
@@ -621,13 +653,13 @@ function ChatRoomScreen({
             })}
             {activeAgentId === CHAT_AGENT_ID && (
               <div className="flex gap-2.5">
-                <AvatarCircle color="#374151" letter="C" size="sm" />
+                <AvatarCircle color="#374151" letter={(agentConfig?.agentName ?? 'C')[0] ?? 'C'} size="sm" />
                 <div className="px-3.5 py-2.5 rounded-[0.875rem] bg-[hsl(0,0%,96%)] border border-[hsl(0,0%,90%)]">
                   <div className="flex items-center gap-1.5">
                     <div className="w-1.5 h-1.5 bg-[hsl(0,0%,45%)] rounded-full animate-pulse" />
                     <div className="w-1.5 h-1.5 bg-[hsl(0,0%,55%)] rounded-full animate-pulse" style={{ animationDelay: '0.2s' }} />
                     <div className="w-1.5 h-1.5 bg-[hsl(0,0%,65%)] rounded-full animate-pulse" style={{ animationDelay: '0.4s' }} />
-                    <span className="text-xs text-[hsl(0,0%,45%)] ml-1">Thinking...</span>
+                    <span className="text-xs text-[hsl(0,0%,45%)] ml-1">{agentConfig?.agentName ?? 'ChatBot'} is thinking...</span>
                   </div>
                 </div>
               </div>
@@ -698,6 +730,8 @@ function AdminRoomsScreen({
   onUpdateRoom,
   onAddUser,
   onRemoveMember,
+  agentConfigs,
+  onUpdateAgentConfig,
 }: {
   currentUser: UserType
   rooms: RoomType[]
@@ -708,6 +742,8 @@ function AdminRoomsScreen({
   onUpdateRoom: (id: string, updates: Partial<RoomType>) => void
   onAddUser: (user: UserType) => void
   onRemoveMember: (roomId: string, username: string) => void
+  agentConfigs: Record<string, AgentConfig>
+  onUpdateAgentConfig: (roomId: string, config: AgentConfig) => void
 }) {
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null)
   const [showCreateModal, setShowCreateModal] = useState(false)
@@ -718,8 +754,36 @@ function AdminRoomsScreen({
   const [copiedCode, setCopiedCode] = useState(false)
   const [editingRoom, setEditingRoom] = useState<string | null>(null)
   const [editName, setEditName] = useState('')
+  const [localAgentConfig, setLocalAgentConfig] = useState<AgentConfig>({ ...DEFAULT_AGENT_CONFIG })
+  const [agentConfigDirty, setAgentConfigDirty] = useState(false)
 
   const selectedRoom = rooms.find(r => r.id === selectedRoomId)
+
+  // Sync local agent config when selected room changes
+  useEffect(() => {
+    if (selectedRoomId) {
+      const existing = agentConfigs[selectedRoomId]
+      setLocalAgentConfig(existing ? { ...existing } : { ...DEFAULT_AGENT_CONFIG })
+      setAgentConfigDirty(false)
+    }
+  }, [selectedRoomId, agentConfigs])
+
+  const handleAgentConfigChange = (field: keyof AgentConfig, value: string | number | boolean) => {
+    setLocalAgentConfig(prev => ({ ...prev, [field]: value }))
+    setAgentConfigDirty(true)
+  }
+
+  const handleSaveAgentConfig = () => {
+    if (selectedRoomId) {
+      onUpdateAgentConfig(selectedRoomId, localAgentConfig)
+      setAgentConfigDirty(false)
+    }
+  }
+
+  const handleResetAgentConfig = () => {
+    setLocalAgentConfig({ ...DEFAULT_AGENT_CONFIG })
+    setAgentConfigDirty(true)
+  }
 
   const handleCreateRoom = () => {
     setCreateError('')
@@ -933,7 +997,7 @@ function AdminRoomsScreen({
               </div>
 
               {/* Add User */}
-              <div className="bg-white rounded-[0.875rem] border border-[hsl(0,0%,90%)] p-4">
+              <div className="bg-white rounded-[0.875rem] border border-[hsl(0,0%,90%)] p-4 mb-6">
                 <p className="text-xs font-medium text-[hsl(0,0%,45%)] uppercase tracking-wide mb-3">Add User to Room</p>
                 <div className="flex gap-2">
                   <input
@@ -960,6 +1024,164 @@ function AdminRoomsScreen({
                 {addUserError && (
                   <p className="flex items-center gap-1 text-red-600 text-xs mt-2"><FiAlertCircle className="w-3 h-3" />{addUserError}</p>
                 )}
+              </div>
+
+              {/* AI Agent Configuration */}
+              <div className="bg-white rounded-[0.875rem] border border-[hsl(0,0%,90%)] p-4">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-2">
+                    <FiSettings className="w-4 h-4 text-[hsl(0,0%,45%)]" />
+                    <p className="text-xs font-medium text-[hsl(0,0%,45%)] uppercase tracking-wide">AI Agent Configuration</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {agentConfigDirty && (
+                      <span className="text-[10px] text-amber-600 font-medium">Unsaved changes</span>
+                    )}
+                    <button
+                      onClick={handleResetAgentConfig}
+                      className="px-2.5 py-1.5 text-xs border border-[hsl(0,0%,85%)] rounded-[0.625rem] text-[hsl(0,0%,45%)] hover:bg-[hsl(0,0%,96%)] transition-colors"
+                    >
+                      Reset Defaults
+                    </button>
+                    <button
+                      onClick={handleSaveAgentConfig}
+                      disabled={!agentConfigDirty}
+                      className="px-2.5 py-1.5 text-xs bg-[hsl(0,0%,9%)] text-white rounded-[0.625rem] hover:bg-[hsl(0,0%,15%)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                    >
+                      Save Config
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  {/* Active Toggle */}
+                  <div className="flex items-center justify-between py-2 border-b border-[hsl(0,0%,94%)]">
+                    <div>
+                      <p className="text-sm font-medium text-[hsl(0,0%,9%)]">Agent Active</p>
+                      <p className="text-xs text-[hsl(0,0%,45%)]">Whether the AI agent responds in this room</p>
+                    </div>
+                    <button
+                      onClick={() => handleAgentConfigChange('active', !localAgentConfig.active)}
+                      className={`relative w-10 h-5 rounded-full transition-colors ${localAgentConfig.active ? 'bg-[hsl(0,0%,9%)]' : 'bg-[hsl(0,0%,80%)]'}`}
+                    >
+                      <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-transform ${localAgentConfig.active ? 'left-[22px]' : 'left-0.5'}`} />
+                    </button>
+                  </div>
+
+                  {/* Agent Name */}
+                  <div>
+                    <label className="block text-xs font-medium text-[hsl(0,0%,45%)] mb-1.5 uppercase tracking-wide">Agent Name</label>
+                    <input
+                      type="text"
+                      value={localAgentConfig.agentName}
+                      onChange={(e) => handleAgentConfigChange('agentName', e.target.value)}
+                      placeholder="ChatBot"
+                      className="w-full px-3 py-2 text-sm border border-[hsl(0,0%,85%)] rounded-[0.625rem] bg-white text-[hsl(0,0%,9%)] placeholder:text-[hsl(0,0%,70%)] focus:outline-none focus:ring-2 focus:ring-[hsl(0,0%,9%)]/20"
+                    />
+                  </div>
+
+                  {/* System Prompt */}
+                  <div>
+                    <label className="block text-xs font-medium text-[hsl(0,0%,45%)] mb-1.5 uppercase tracking-wide">System Prompt</label>
+                    <textarea
+                      value={localAgentConfig.systemPrompt}
+                      onChange={(e) => handleAgentConfigChange('systemPrompt', e.target.value)}
+                      placeholder="Custom instructions for the agent in this room..."
+                      rows={3}
+                      className="w-full px-3 py-2 text-sm border border-[hsl(0,0%,85%)] rounded-[0.625rem] bg-white text-[hsl(0,0%,9%)] placeholder:text-[hsl(0,0%,70%)] focus:outline-none focus:ring-2 focus:ring-[hsl(0,0%,9%)]/20 resize-none"
+                    />
+                  </div>
+
+                  {/* Temperature */}
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="text-xs font-medium text-[hsl(0,0%,45%)] uppercase tracking-wide">Temperature</label>
+                      <span className="text-xs font-semibold text-[hsl(0,0%,9%)] bg-[hsl(0,0%,94%)] px-2 py-0.5 rounded-full">{localAgentConfig.temperature.toFixed(1)}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="1"
+                      step="0.1"
+                      value={localAgentConfig.temperature}
+                      onChange={(e) => handleAgentConfigChange('temperature', parseFloat(e.target.value))}
+                      className="w-full h-1.5 bg-[hsl(0,0%,90%)] rounded-lg appearance-none cursor-pointer accent-[hsl(0,0%,9%)]"
+                    />
+                    <div className="flex justify-between mt-1">
+                      <span className="text-[10px] text-[hsl(0,0%,60%)]">Precise (0)</span>
+                      <span className="text-[10px] text-[hsl(0,0%,60%)]">Creative (1)</span>
+                    </div>
+                  </div>
+
+                  {/* Dropdowns Row 1 */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-medium text-[hsl(0,0%,45%)] mb-1.5 uppercase tracking-wide">Tone Style</label>
+                      <select
+                        value={localAgentConfig.toneStyle}
+                        onChange={(e) => handleAgentConfigChange('toneStyle', e.target.value)}
+                        className="w-full px-3 py-2 text-sm border border-[hsl(0,0%,85%)] rounded-[0.625rem] bg-white text-[hsl(0,0%,9%)] focus:outline-none focus:ring-2 focus:ring-[hsl(0,0%,9%)]/20"
+                      >
+                        {TONE_STYLES.map(t => <option key={t} value={t}>{t}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-[hsl(0,0%,45%)] mb-1.5 uppercase tracking-wide">Role in Conversation</label>
+                      <select
+                        value={localAgentConfig.roleInConversation}
+                        onChange={(e) => handleAgentConfigChange('roleInConversation', e.target.value)}
+                        className="w-full px-3 py-2 text-sm border border-[hsl(0,0%,85%)] rounded-[0.625rem] bg-white text-[hsl(0,0%,9%)] focus:outline-none focus:ring-2 focus:ring-[hsl(0,0%,9%)]/20"
+                      >
+                        {ROLES.map(r => <option key={r} value={r}>{r}</option>)}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Dropdowns Row 2 */}
+                  <div className="grid grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-xs font-medium text-[hsl(0,0%,45%)] mb-1.5 uppercase tracking-wide">Response Length</label>
+                      <select
+                        value={localAgentConfig.responseLength}
+                        onChange={(e) => handleAgentConfigChange('responseLength', e.target.value)}
+                        className="w-full px-3 py-2 text-sm border border-[hsl(0,0%,85%)] rounded-[0.625rem] bg-white text-[hsl(0,0%,9%)] focus:outline-none focus:ring-2 focus:ring-[hsl(0,0%,9%)]/20"
+                      >
+                        {RESPONSE_LENGTHS.map(r => <option key={r} value={r}>{r}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-[hsl(0,0%,45%)] mb-1.5 uppercase tracking-wide">Emoji Usage</label>
+                      <select
+                        value={localAgentConfig.emojiUsage}
+                        onChange={(e) => handleAgentConfigChange('emojiUsage', e.target.value)}
+                        className="w-full px-3 py-2 text-sm border border-[hsl(0,0%,85%)] rounded-[0.625rem] bg-white text-[hsl(0,0%,9%)] focus:outline-none focus:ring-2 focus:ring-[hsl(0,0%,9%)]/20"
+                      >
+                        {EMOJI_LEVELS.map(e => <option key={e} value={e}>{e}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-[hsl(0,0%,45%)] mb-1.5 uppercase tracking-wide">Language</label>
+                      <select
+                        value={localAgentConfig.language}
+                        onChange={(e) => handleAgentConfigChange('language', e.target.value)}
+                        className="w-full px-3 py-2 text-sm border border-[hsl(0,0%,85%)] rounded-[0.625rem] bg-white text-[hsl(0,0%,9%)] focus:outline-none focus:ring-2 focus:ring-[hsl(0,0%,9%)]/20"
+                      >
+                        {LANGUAGES.map(l => <option key={l} value={l}>{l}</option>)}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Config Preview */}
+                  <div className="p-3 bg-[hsl(0,0%,98%)] rounded-[0.625rem] border border-[hsl(0,0%,92%)]">
+                    <p className="text-[10px] font-medium text-[hsl(0,0%,45%)] uppercase tracking-wide mb-1.5">Current Configuration Preview</p>
+                    <p className="text-xs text-[hsl(0,0%,9%)] leading-relaxed">
+                      <strong>{localAgentConfig.agentName}</strong> is configured as a <strong>{localAgentConfig.roleInConversation.toLowerCase()}</strong> with a <strong>{localAgentConfig.toneStyle.toLowerCase()}</strong> tone.
+                      Responses will be <strong>{localAgentConfig.responseLength.toLowerCase()}</strong> with <strong>{localAgentConfig.emojiUsage.toLowerCase()}</strong> emoji usage in <strong>{localAgentConfig.language}</strong>.
+                      {localAgentConfig.systemPrompt ? ` Custom instructions: "${localAgentConfig.systemPrompt.substring(0, 80)}${localAgentConfig.systemPrompt.length > 80 ? '...' : ''}"` : ''}
+                      {!localAgentConfig.active ? ' (Currently inactive)' : ''}
+                    </p>
+                  </div>
+                </div>
               </div>
             </div>
           ) : (
@@ -1483,6 +1705,11 @@ export default function Page() {
   })
   const [currentRoom, setCurrentRoom] = useState<RoomType | null>(null)
   const [activeAgentId, setActiveAgentId] = useState<string | null>(null)
+  const [agentConfigs, setAgentConfigs] = useState<Record<string, AgentConfig>>({})
+
+  const handleUpdateAgentConfig = useCallback((roomId: string, config: AgentConfig) => {
+    setAgentConfigs(prev => ({ ...prev, [roomId]: config }))
+  }, [])
 
   const handleLogin = useCallback((user: UserType) => {
     setCurrentUser(user)
@@ -1513,6 +1740,8 @@ export default function Page() {
   const handleSendMessage = useCallback(async (text: string) => {
     if (!currentUser || !currentRoom) return
 
+    const config = agentConfigs[currentRoom.id] ?? DEFAULT_AGENT_CONFIG
+
     const userMsg: MessageType = {
       id: generateId(),
       roomId: currentRoom.id,
@@ -1528,10 +1757,25 @@ export default function Page() {
       [currentRoom.id]: [...(Array.isArray(prev[currentRoom.id]) ? prev[currentRoom.id] : []), userMsg],
     }))
 
+    // If agent is inactive for this room, don't call AI
+    if (!config.active) {
+      return
+    }
+
+    // Build system instruction from config
+    const systemParts: string[] = []
+    systemParts.push(`You are "${config.agentName}", a ${config.roleInConversation.toLowerCase()} in a chat room.`)
+    systemParts.push(`Tone: ${config.toneStyle}. Response length: ${config.responseLength}. Emoji usage: ${config.emojiUsage}.`)
+    if (config.language !== 'Auto-detect') systemParts.push(`Respond in ${config.language}.`)
+    if (config.systemPrompt) systemParts.push(`Additional instructions: ${config.systemPrompt}`)
+    const systemInstruction = systemParts.join(' ')
+
+    const fullMessage = `[System: ${systemInstruction}]\n\nUser message: ${text}`
+
     // Call AI agent
     setActiveAgentId(CHAT_AGENT_ID)
     try {
-      const result = await callAIAgent(text, CHAT_AGENT_ID, {
+      const result = await callAIAgent(fullMessage, CHAT_AGENT_ID, {
         user_id: currentUser.username,
         session_id: currentRoom.id,
       })
@@ -1545,7 +1789,7 @@ export default function Page() {
         const aiMsg: MessageType = {
           id: generateId(),
           roomId: currentRoom.id,
-          username: 'ChatBot',
+          username: config.agentName,
           avatarColor: '#374151',
           text: replyText + (emojiSuggestions.length > 0 ? '\n\nSuggested responses: ' + emojiSuggestions.join(', ') : '') + (contextSummary ? '\n\n_Context: ' + contextSummary + '_' : ''),
           timestamp: new Date().toISOString(),
@@ -1560,7 +1804,7 @@ export default function Page() {
         const errorMsg: MessageType = {
           id: generateId(),
           roomId: currentRoom.id,
-          username: 'ChatBot',
+          username: config.agentName,
           avatarColor: '#374151',
           text: 'Sorry, I could not process your message. Please try again.',
           timestamp: new Date().toISOString(),
@@ -1575,7 +1819,7 @@ export default function Page() {
       const errorMsg: MessageType = {
         id: generateId(),
         roomId: currentRoom.id,
-        username: 'ChatBot',
+        username: config.agentName,
         avatarColor: '#374151',
         text: 'An error occurred. Please try again.',
         timestamp: new Date().toISOString(),
@@ -1588,7 +1832,7 @@ export default function Page() {
     } finally {
       setActiveAgentId(null)
     }
-  }, [currentUser, currentRoom])
+  }, [currentUser, currentRoom, agentConfigs])
 
   const handleCreateRoom = useCallback((roomData: Omit<RoomType, 'id'>) => {
     const newRoom: RoomType = { ...roomData, id: generateId() }
@@ -1658,6 +1902,7 @@ export default function Page() {
           onSendMessage={handleSendMessage}
           onBack={() => handleNavigate('lobby')}
           activeAgentId={activeAgentId}
+          agentConfig={agentConfigs[updatedCurrentRoom.id] ?? DEFAULT_AGENT_CONFIG}
         />
       )}
 
@@ -1672,6 +1917,8 @@ export default function Page() {
           onUpdateRoom={handleUpdateRoom}
           onAddUser={handleAddUser}
           onRemoveMember={handleRemoveMember}
+          agentConfigs={agentConfigs}
+          onUpdateAgentConfig={handleUpdateAgentConfig}
         />
       )}
 
