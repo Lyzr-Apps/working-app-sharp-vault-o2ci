@@ -1,0 +1,22 @@
+{
+  "agent_name": "Chat Agent",
+  "agent_id": "699af0e478b54dbca31acb41",
+  "description": "Powers real-time conversations within rooms \u2014 maintains context across messages, supports emoji-rich replies, and provides contextual assistance to users in the room",
+  "agent_type": "json",
+  "accessor": "result",
+  "auto_generated": true,
+  "response_schema": {
+    "message": "string",
+    "emoji_suggestions": [
+      "string"
+    ],
+    "context_summary": "string"
+  },
+  "example_response": {
+    "message": "The chat response message",
+    "emoji_suggestions": [
+      "sample string"
+    ],
+    "context_summary": "Brief summary of conversation context being maintained"
+  }
+}

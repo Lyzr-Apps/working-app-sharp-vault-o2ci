@@ -1,0 +1,50 @@
+{
+  "agent_name": "History & Analytics Agent",
+  "agent_id": "699af0e578b54dbca31acb43",
+  "description": "Searches, filters, and summarizes conversation history for admins \u2014 supports keyword/date/user/room filtering and formats data for CSV/Excel export and moderation review",
+  "agent_type": "json",
+  "accessor": "result",
+  "auto_generated": true,
+  "response_schema": {
+    "summary": "string",
+    "results": [
+      {
+        "timestamp": "string",
+        "username": "string",
+        "message": "string",
+        "room": "string",
+        "flagged": "boolean"
+      }
+    ],
+    "analytics": {
+      "total_messages": "number",
+      "unique_users": "number",
+      "flagged_count": "number",
+      "top_keywords": [
+        "string"
+      ]
+    },
+    "export_ready": "boolean"
+  },
+  "example_response": {
+    "summary": "Summary of the search/analysis results",
+    "results": [
+      {
+        "timestamp": "sample string",
+        "username": "sample string",
+        "message": "sample string",
+        "room": "sample string",
+        "flagged": false
+      }
+    ],
+    "analytics": {
+      "total_messages": 0,
+      "unique_users": 0,
+      "flagged_count": 0,
+      "top_keywords": [
+        "sample string"
+      ]
+    },
+    "export_ready": false
+  }
+}

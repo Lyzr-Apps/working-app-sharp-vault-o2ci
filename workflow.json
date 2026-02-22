@@ -1,0 +1,78 @@
+{
+  "workflow": {
+    "nodes": [
+      {
+        "id": "input_node",
+        "type": "Input",
+        "label": "User Input",
+        "nodeCategory": "input"
+      },
+      {
+        "id": "chat_agent",
+        "type": "Agent",
+        "label": "Chat Agent",
+        "nodeCategory": "agent",
+        "agent_id": "699af0e478b54dbca31acb41"
+      },
+      {
+        "id": "history_agent",
+        "type": "Agent",
+        "label": "History & Analytics Agent",
+        "nodeCategory": "agent",
+        "agent_id": "699af0e578b54dbca31acb43"
+      },
+      {
+        "id": "output_chat",
+        "type": "Output",
+        "label": "Chat Response",
+        "nodeCategory": "end"
+      },
+      {
+        "id": "output_history",
+        "type": "Output",
+        "label": "History Results",
+        "nodeCategory": "end"
+      }
+    ],
+    "edges": [
+      {
+        "source": "input_node",
+        "target": "chat_agent"
+      },
+      {
+        "source": "input_node",
+        "target": "history_agent"
+      },
+      {
+        "source": "chat_agent",
+        "target": "output_chat"
+      },
+      {
+        "source": "history_agent",
+        "target": "output_history"
+      }
+    ]
+  },
+  "agents": {
+    "chat_agent": {
+      "agent_id": "699af0e478b54dbca31acb41",
+      "name": "Chat Agent",
+      "description": "Powers real-time conversations within rooms - maintains context across messages, supports emoji-rich replies, and provides contextual assistance to users in the room",
+      "provider_id": "openai",
+      "model": "gpt-4.1",
+      "temperature": 0.7,
+      "top_p": 0.95,
+      "response_schema_file": "response_schemas/chat_agent_response.json"
+    },
+    "history_agent": {
+      "agent_id": "699af0e578b54dbca31acb43",
+      "name": "History & Analytics Agent",
+      "description": "Searches, filters, and summarizes conversation history for admins - supports keyword/date/user/room filtering and formats data for CSV/Excel export and moderation review",
+      "provider_id": "openai",
+      "model": "gpt-4.1",
+      "temperature": 0.3,
+      "top_p": 1,
+      "response_schema_file": "response_schemas/history_analytics_agent_response.json"
+    }
+  }
+}
